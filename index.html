@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ランダム決定ルーレット</title>
+    <style>
+        body { font-family: "Helvetica Neue", Arial, sans-serif; background-color: #e9ecef; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+        .container { background: #f8f9fa; padding: 30px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); width: 90%; max-width: 500px; text-align: center; }
+        h1 { font-size: 24px; margin-bottom: 20px; color: #333; }
+        p { font-size: 14px; color: #666; margin-bottom: 8px; }
+        
+        input[type="text"] { width: 85%; padding: 12px; border: 1px solid #ddd; border-radius: 10px; margin-bottom: 10px; font-size: 16px; outline: none; text-align: center; }
+        .update-btn { background-color: #4a4a4a; color: white; border: none; padding: 8px 16px; border-radius: 5px; cursor: pointer; margin-bottom: 20px; font-size: 14px; }
+        
+        #wheel-container { position: relative; width: 300px; height: 300px; margin: 0 auto 20px; }
+        canvas { border-radius: 50%; border: 4px solid #fff; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        
+        #pointer-wrapper { position: absolute; top: -15px; left: 50%; transform: translateX(-50%); z-index: 10; }
+        #pointer-arrow { width: 0; height: 0; border-left: 15px solid transparent; border-right: 15px solid transparent; border-top: 30px solid #b22222; }
+
+        .spin-btn { background-color: #2d6a4f; color: white; border: none; padding: 15px 40px; border-radius: 30px; font-size: 18px; font-weight: bold; cursor: pointer; transition: 0.2s; }
+        .spin-btn:active { transform: scale(0.95); }
+        
+        #result { margin-top: 25px; font-size: 22px; font-weight: bold; color: #d00000; height: 30px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🎡 ランダム決定ルーレット</h1>
+    <p>候補をカンマ区切りで入力</p>
+    <input type="text" id="inputItems" placeholder="例：ラーメン, カレー, 寿司" value="">
+    <br>
+    <button class="update-btn" onclick="updateWheel()">候補を更新</button>
+
+    <div id="wheel-container">
+        <div id="pointer-wrapper"><div id="pointer-arrow"></div></div>
+        <canvas id="wheel" width="300" height="300"></canvas>
+    </div>
+
+    <button class="spin-btn" onclick="spin()">ルーレットを回す！</button>
+    <div id="result"></div>
+</div>
+
+<script>
+    const canvas = document.getElementById('wheel');
+    const ctx = canvas.getContext('2d');
+    let items = [];
+    let currentRotation = 0;
+    let isSpinning = false;
+
+    function updateWheel() {
+        const text = document.getElementById('inputItems').value;
+        items = text.split(/[,、]/).map(s => s.trim()).filter(s => s !== "");
+        currentRotation = 0;
+        drawWheel(0);
+        document.getElementById('result').innerText = "";
+    }
+
+    function drawWheel(rotationDegree) {
+        if (items.length === 0) {
+            ctx.clearRect(0, 0, 300, 300);
+            ctx.beginPath();
+            ctx.fillStyle = "#ccc";
+            ctx.arc(150, 150, 150, 0, 2 * Math.PI);
+            ctx.fill();
+            return;
+        }
+        const arc = 2 * Math.PI / items.length;
+        const colors = ["#4285F4", "#EA4335", "#FBBC05", "#34A853", "#9C27B0", "#FF6D00"];
+
+        ctx.clearRect(0, 0, 300, 300);
+        const offset = -Math.PI / 2 + (rotationDegree * Math.PI / 180);
+
+        items.forEach((item, i) => {
+            const angle = offset + (i * arc);
+            ctx.beginPath();
+            ctx.fillStyle = colors[i % colors.length];
+            ctx.moveTo(150, 150);
+            ctx.arc(150, 150, 150, angle, angle + arc);
+            ctx.fill();
+            ctx.strokeStyle = "#fff";
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.save();
+            const textAngle = angle + arc / 2;
+            const radius = 100; 
+            const textX = 150 + Math.cos(textAngle) * radius;
+            const textY = 150 + Math.sin(textAngle) * radius;
+            
+            ctx.translate(textX, textY);
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillStyle = "#fff";
+            ctx.font = "bold 18px sans-serif";
+            
+            const characters = item.split("");
+            const lineHeight = 20;
+            characters.forEach((char, index) => {
+                const yOffset = (index - (characters.length - 1) / 2) * lineHeight;
+                ctx.fillText(char, 0, yOffset);
+            });
+            ctx.restore();
+        });
+    }
+
+    function spin() {
+        if (isSpinning || items.length === 0) return;
+        isSpinning = true;
+        document.getElementById('result').innerText = "";
+
+        const extraSpins = Math.floor(Math.random() * 360) + 2160;
+        const startRotation = currentRotation;
+        const startTime = performance.now();
+        const duration = 4000;
+
+        function animate(currentTime) {
+            const elapsed = currentTime - startTime;
+            const progress = Math.min(elapsed / duration, 1);
+            const easeOut = 1 - Math.pow(1 - progress, 3);
+            const nowRotation = startRotation + (extraSpins * easeOut);
+            drawWheel(nowRotation);
+
+            if (progress < 1) {
+                requestAnimationFrame(animate);
+            } else {
+                currentRotation = nowRotation % 360;
+                isSpinning = false;
+                const arcDegree = 360 / items.length;
+                const normalizedRotation = (360 - (currentRotation % 360)) % 360;
+                const index = Math.floor((normalizedRotation + 0.5) / arcDegree) % items.length;
+                document.getElementById('result').innerHTML = `🎉 【${items[index]}】 に決定！ 🎉`;
+            }
+        }
+        requestAnimationFrame(animate);
+    }
+
+    updateWheel();
+</script>
+
+</body>
+</html>
